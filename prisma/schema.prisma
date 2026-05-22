@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id       String   @id @default(cuid())
+  name     String?
+  email    String   @unique
+  password String?
+  image    String?
+  role     UserRole @default(USER)
+
+  books Book[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([role])
+}
+
+model Book {
+  id            String     @id @default(cuid())
+  title         String
+  author        String
+  publishedYear Int?
+  isbn          String?
+  description   String?
+  coverUrl      String?
+  genre         String?
+  totalPages    Int?
+  currentPage   Int        @default(0)
+  status        BookStatus @default(WANT_TO_READ)
+  rating        Int?
+
+  notes Note[]
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([title])
+  @@index([author])
+  @@index([status])
+  @@index([genre])
+  @@index([userId])
+}
+
+model Note {
+  id      String @id @default(cuid())
+  content String
+
+  bookId String
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([bookId])
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum BookStatus {
+  WANT_TO_READ
+  READING
+  COMPLETED
+  DROPPED
+}

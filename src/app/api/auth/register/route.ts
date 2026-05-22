@@ -1,0 +1,81 @@
+import { hash } from "bcryptjs";
+import { NextResponse } from "next/server";
+
+import { prisma } from "@/lib/prisma";
+import { registerSchema } from "@/lib/validations/auth";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+
+    const parsed = registerSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          message: "Data registrasi tidak valid",
+          errors: parsed.error.flatten().fieldErrors,
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: {
+        email: parsed.data.email,
+      },
+    });
+
+    if (existingUser) {
+      return NextResponse.json(
+        {
+          message: "Email sudah terdaftar",
+        },
+        {
+          status: 409,
+        }
+      );
+    }
+
+    const hashedPassword = await hash(parsed.data.password, 12);
+
+    const user = await prisma.user.create({
+      data: {
+        name: parsed.data.name,
+        email: parsed.data.email,
+        password: hashedPassword,
+        role: "USER",
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
+    });
+
+    return NextResponse.json(
+      {
+        data: user,
+        message: "Registrasi berhasil",
+      },
+      {
+        status: 201,
+      }
+    );
+  } catch (error) {
+    console.error("[REGISTER_POST]", error);
+
+    return NextResponse.json(
+      {
+        message: "Gagal melakukan registrasi",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
